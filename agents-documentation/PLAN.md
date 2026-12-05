@@ -18,6 +18,14 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
   fix / consider. Plan section (b)
 - [ ] **M3: Comments and documentation pass with Commela**: plan section (c)
 - [ ] **M4: Automated test suite (CRITICAL, missing)**: plan section (d)
+- [ ] **M5: First development cycle: test driver injection with real
+  drivers**: the human will put drivers in the location the job JSON expects,
+  so the build can be tested end to end. Note for that test: `AddDrivers()`
+  loops over `$this.Drivers`, which isn't a class property (validation reads
+  `$this.Json.Drivers`), so Pshelly expects no drivers to be injected even
+  when they're present. `RemoveAppxPackages()` has the same mix-up with
+  `$this.removeAppxProvisionedPackages`. The test will confirm or rule this
+  out. Asked for by the human 2026-12-04.
 
 ## Plan variants
 
