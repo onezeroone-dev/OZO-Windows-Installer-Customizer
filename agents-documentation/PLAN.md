@@ -12,14 +12,20 @@ when asked). The JSON schema, parameters and script name stay compatible.
 
 Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 
-- [ ] **M1: Understand the project**: onboarding read done 2026-12-04; open
-  questions in STATUS.md answered by the human. Plan: [plans/ozo-windows-installer-customizer-onboarding-plan-1.md](plans/ozo-windows-installer-customizer-onboarding-plan-1.md), section (a)
-- [ ] **M2: Initial code review**: Pshelly's review, grouped must fix / should
-  fix / consider. Plan section (b)
-- [ ] **M3: Comments and documentation pass with Commela**: plan section (c)
-- [ ] **M4: Automated test suite (CRITICAL, missing)**: plan section (d)
+- [x] **M1: Understand the project**: onboarding read done 2026-12-04; plan
+  approved by the human 2026-12-13 (DECISIONS D14), open questions decided in
+  D2-D13 for the human to review. Plan: [plans/ozo-windows-installer-customizer-onboarding-plan-1.md](plans/ozo-windows-installer-customizer-onboarding-plan-1.md), section (a)
+- [x] **M2: Initial code review**: Pshelly's review and fixes, 2026-12-13
+  (0.2.0, uncommitted; findings in LOG.md and KNOWLEDGE.md "Pitfalls"). Plan section (b)
+- [x] **M3: Comments and documentation pass with Commela**: done 2026-12-13
+  (README, GUIDE incl. the H1 `icacls` step, Lawra's licence wording); Lawra
+  still to check the GUIDE redistribution note. Plan section (c)
+- [~] **M4: Automated test suite**: unit suite written 2026-12-13 (103 tests
+  after PaulBlart's fixes, passing on 5.1 and 7); awaiting Contesta's audit. Integration tests not
+  started. Plan section (d)
 - [ ] **M5: First development cycle: test driver injection with real
-  drivers**: the human will put drivers in the location the job JSON expects,
+  drivers** (the mix-ups noted below were fixed in 0.2.0 on 2026-12-13; the
+  real build should also run a "Pro N" job, see STATUS.md): the human will put drivers in the location the job JSON expects,
   so the build can be tested end to end. Note for that test: `AddDrivers()`
   loops over `$this.Drivers`, which isn't a class property (validation reads
   `$this.Json.Drivers`), so Pshelly expects no drivers to be injected even
@@ -31,4 +37,4 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 
 | Plan file | Status | Notes |
 |---|---|---|
-| `plans/ozo-windows-installer-customizer-onboarding-plan-1.md` | Draft | Written by Pshelly 2026-12-04; awaiting the human's approval |
+| `plans/ozo-windows-installer-customizer-onboarding-plan-1.md` | Approved 2026-12-13 | Written by Pshelly 2026-12-04; approved by the human 2026-12-13 (DECISIONS D14); M2-M4 carried out 2026-12-13 |

@@ -1,37 +1,35 @@
 # Status: resume here
 
-Last handoff: 2026-12-04
+Last handoff: 2026-12-13 (consultant, with Pshelly, PaulBlart, Lawra and Commela)
 
-Onboarding. Pshelly read the script, guide and examples, ran
-PSScriptAnalyzer, and wrote the onboarding plan
-([plans/ozo-windows-installer-customizer-onboarding-plan-1.md](plans/ozo-windows-installer-customizer-onboarding-plan-1.md)).
-No code or project docs were changed. There is **no automated test suite**
-(critical). The read found that two headline features look silently broken:
-driver injection and AppX removal both read class properties that don't
-exist, so they do nothing while the job still reports success. See
-KNOWLEDGE.md "Pitfalls".
+Version 0.2.0 (not published) is on `development`, brought to the house standard on 2026-12-13 while the human slept; the human approved the onboarding plan the same day (DECISIONS D14). Drivers are now added and AppX packages removed (both silently did nothing in 0.1.0), oscdimg failures and a missing `oscdimg.exe` or `sourceISOPath` fail the job, cleanup discards a WIM left mounted and never deletes a folder holding a live mount, the script exits 0/1, `-WhatIf`/`-Confirm` skip whole jobs, and StrictMode is on. The Pester suite (**103 tests**) passes on 5.1 and 7; PSScriptAnalyzer is clean with `PSScriptAnalyzerSettings.psd1`. Open questions were decided on the human's behalf in [DECISIONS.md](DECISIONS.md) D2-D13, each marked **For the human to review**.
+
+## Security: PaulBlart H1 (HIGH), open until the human confirms it closed
+
+PaulBlart's review: [reviews/paulblart-security-review-2026-12-13.md](reviews/paulblart-security-review-2026-12-13.md). **H1:** the guide's setup left the input folders writable by Authenticated Users, so a non-admin could change what an elevated build injects. Fixed in the script (job temp folder restricted to Administrators and SYSTEM; warnings for a writable configuration file, `oscdimg.exe`, answer file or drivers folder; warning when oscdimg's signature isn't Valid, L1) and in GUIDE.md (an `icacls` step on `C:\Imaging`). D10, D11. It stays open until the human confirms it's closed.
+
+## Also done on 2026-12-13
+
+- Editions with spaces (for example "Pro N") broke oscdimg's arguments: target now quoted, label uses underscores (D12).
+- Lawra: licence and copyright wording, redistribution and trademark notes. Commela: GUIDE (H1 step, redistribution section) and README pass (M3). Commela removed the unaltered `pexels-photo-13884938.jpeg` on Lawra's advice (D13, for the human to review); the derived wallpaper stays.
 
 ## Blocker
 
-None. The plan is a draft awaiting the human's approval.
+None.
 
 ## Next steps
 
-1. Ask the human to approve (or amend) the onboarding plan. Mention the two
-   silent no-op findings at the same time: they affect anyone using v0.1.0.
-2. M2, initial code review (Pshelly), plan section (b). Start by confirming
-   the must-fix candidates in KNOWLEDGE.md with mocked repros.
-3. Ask Lawra about redistributing customised Windows images and the bundled
-   image assets (plan, Teammates) before any further Gallery release.
-4. M4, tests (plan section (d)), then M3 with Commela.
+1. **Contesta:** audit the suite and make the official run on 5.1 and 7 (the suite is meant to be complete for the current code).
+2. **Pshelly (small):** log text "Configuration file does not exists" at `ozo-windows-installer-customizer.ps1` ~line 237 (should be "does not exist"); the unused `$Editions` list at ~line 138 (remove, or explain why it stays). Add a test if the log text is asserted anywhere.
+3. **Lawra:** check GUIDE.md "Redistributing customized images" and the README's Pexels wording.
+4. **M5, a real build on a lab machine with real drivers** (the human's request), including a "Pro N" job: confirm oscdimg accepts the quoted target path (D12, Hypothesis) and that the ADK's `oscdimg.exe` reports `Valid` from `Get-AuthenticodeSignature` (Inferred; no ADK on this workstation).
+5. **The human reviews:** D2-D13; the copyright start year 2025 (the repo was created 2024-12-14, so 2024 is also defensible); and whether H1 is closed.
 
 ## Done but unverified
 
-- Nothing changed. Findings labelled Inferred or Hypothesis are untested.
+- No real image build has been run with 0.2.0. Every DISM, disk image and oscdimg behaviour is tested only against fakes.
+- `-WhatIf` was tested in a sandbox copy with stubs (E5), not in an elevated run with the real modules.
 
 ## Open questions
 
-- Should the produced ISO boot on BIOS as well as UEFI? Today it is built
-  with a UEFI boot image only (Inferred from the `oscdimg` arguments).
-- Is anyone using v0.1.0 for real builds? If so, ISOs built so far lack the
-  configured drivers and still contain the AppX packages meant for removal.
+- D2-D13, start year, H1 (step 5).
