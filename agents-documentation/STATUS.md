@@ -1,5 +1,7 @@
 # Status: resume here
 
+**Paused on 2026-12-13 by the human:** this repo, OZO-Lab-Customize-ISOs and OZO-Customize-Linux-ISOs share a purpose, and the human wants to discuss consolidating them in a future session. Don't start the next steps below until that's decided. (Pshelly's small fixes in step 2 were started and discarded, not committed.)
+
 Last handoff: 2026-12-13 (consultant, with Pshelly, PaulBlart, Lawra and Commela)
 
 Version 0.2.0 (not published) is on `development`, brought to the house standard on 2026-12-13 while the human slept; the human approved the onboarding plan the same day (DECISIONS D14). Drivers are now added and AppX packages removed (both silently did nothing in 0.1.0), oscdimg failures and a missing `oscdimg.exe` or `sourceISOPath` fail the job, cleanup discards a WIM left mounted and never deletes a folder holding a live mount, the script exits 0/1, `-WhatIf`/`-Confirm` skip whole jobs, and StrictMode is on. The Pester suite (**103 tests**) passes on 5.1 and 7; PSScriptAnalyzer is clean with `PSScriptAnalyzerSettings.psd1`. Open questions were decided on the human's behalf in [DECISIONS.md](DECISIONS.md) D2-D13, each marked **For the human to review**.
