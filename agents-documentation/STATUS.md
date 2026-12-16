@@ -8,11 +8,13 @@ Version 0.2.0 (not published) is on `development`, brought to the house standard
 
 ## Consolidation (2026-12-16, Pshelly; the pause above still holds for the next steps below)
 
-Consolidation plan 1, Phase 2 is done on `development`: the permission and signature checks use the shared `Get-OZOAclWriter`, `New-OZOAdminOnlyDirectorySecurity` (OZOFiles 1.3.0) and `Test-OZOMicrosoftSignature` (OZO 1.10.0), and the script requires both modules (D15). The writable-input warning is now broader (any account but Administrators, SYSTEM and the running account; a non-admin owner; inherit-only entries; Delete and attribute rights), the oscdimg warning also fires for a non-Microsoft signer, and the job folder is owned by Administrators. **Suite: 121 tests** pass on 5.1 and 7 (they need the dev OZO and OZOFiles cloned beside this repo). **Before release:** OZO 1.10.0 and OZOFiles 1.3.0 must be on the Gallery first. **For PaulBlart:** the choices in D15 (owner, running account left out). **M5 adds:** check an elevated `Set-Acl` with the Administrators owner works (Inferred).
+Consolidation plan 1, Phase 2 is done on `development`: the permission and signature checks use the shared `Get-OZOAclWriter`, `New-OZOAdminOnlyDirectorySecurity` (OZOFiles 1.3.0) and `Test-OZOMicrosoftSignature` (OZO 1.10.0), and the script requires both modules (D15). The writable-input warning is now broader (any account but Administrators, SYSTEM and the running account; a non-admin owner; inherit-only entries; Delete and attribute rights), the oscdimg warning also fires for a non-Microsoft signer, and the job folder is owned by Administrators. **Suite: 122 tests** pass on 5.1 and 7 (they need the dev OZO and OZOFiles cloned beside this repo). **Before release:** OZO 1.10.0 and OZOFiles 1.3.0 must be on the Gallery first. **M5 adds:** check an elevated `Set-Acl` with the Administrators owner works (Inferred).
+
+PaulBlart reviewed the switch the same day ([reviews/paulblart-security-review-2026-12-16-consolidation.md](reviews/paulblart-security-review-2026-12-16-consolidation.md)): D15's choices acceptable as built. **M1** (medium: the job folder is open between `New-Item` and `Set-Acl`) is an **accepted risk**, the human's decision (D16, SECURITY.md); its mitigation, his **L1**, is done: validation now warns when `TempDir` can be changed by another account.
 
 ## Security: PaulBlart H1 (HIGH), open until the human confirms it closed
 
-PaulBlart's review: [reviews/paulblart-security-review-2026-12-13.md](reviews/paulblart-security-review-2026-12-13.md). **H1:** the guide's setup left the input folders writable by Authenticated Users, so a non-admin could change what an elevated build injects. Fixed in the script (job temp folder restricted to Administrators and SYSTEM; warnings for a writable configuration file, `oscdimg.exe`, answer file or drivers folder; warning when oscdimg's signature isn't Valid, L1) and in GUIDE.md (an `icacls` step on `C:\Imaging`). D10, D11. It stays open until the human confirms it's closed.
+PaulBlart's review: [reviews/paulblart-security-review-2026-12-13.md](reviews/paulblart-security-review-2026-12-13.md). **H1:** the guide's setup left the input folders writable by Authenticated Users, so a non-admin could change what an elevated build injects. Fixed in the script (job temp folder restricted to Administrators and SYSTEM; warnings for a writable configuration file, `oscdimg.exe`, answer file or drivers folder; warning when oscdimg's signature isn't Valid, L1) and in GUIDE.md (an `icacls` step on `C:\Imaging`). D10, D11. It stays open until the human confirms it's closed. PaulBlart's view (2026-12-16): once M5 passes, H1 can be put to the human for closing, with M1 accepted (D16).
 
 ## Also done on 2026-12-13
 
@@ -28,8 +30,8 @@ None.
 1. **Contesta:** audit the suite and make the official run on 5.1 and 7 (the suite is meant to be complete for the current code).
 2. **Pshelly (small):** log text "Configuration file does not exists" at `ozo-windows-installer-customizer.ps1` ~line 237 (should be "does not exist"); the unused `$Editions` list at ~line 138 (remove, or explain why it stays). Add a test if the log text is asserted anywhere.
 3. **Lawra:** check GUIDE.md "Redistributing customized images" and the README's Pexels wording.
-4. **M5, a real build on a lab machine with real drivers** (the human's request), including a "Pro N" job: confirm oscdimg accepts the quoted target path (D12, Hypothesis) and that the ADK's `oscdimg.exe` reports `Valid` from `Get-AuthenticodeSignature` (Inferred; no ADK on this workstation).
-5. **The human reviews:** D2-D13; the copyright start year 2025 (the repo was created 2024-12-14, so 2024 is also defensible); and whether H1 is closed.
+4. **M5, a real build on a lab machine with real drivers** (the human's request), including a "Pro N" job: confirm oscdimg accepts the quoted target path (D12, Hypothesis) and that an elevated `Set-Acl` with Administrators as owner works on the job folder (D15, Inferred). The ADK is now installed on this workstation: PaulBlart verified on 2026-12-16 that its `oscdimg.exe` (2.56) is signed Valid by Microsoft Corporation and passes `Test-OZOMicrosoftSignature`.
+5. **The human reviews:** D2-D13 and D15; the copyright start year 2025 (the repo was created 2024-12-14, so 2024 is also defensible); and whether H1 is closed (after M5, with M1 accepted, D16).
 
 ## Done but unverified
 
@@ -38,4 +40,4 @@ None.
 
 ## Open questions
 
-- D2-D13, start year, H1 (step 5); D15's choices (owner, running account left out of the warning).
+- D2-D13 and D15, start year, H1 (step 5).

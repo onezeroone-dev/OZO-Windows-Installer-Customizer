@@ -33,6 +33,7 @@ only what's specific to this project.
   as administrator. Needs the ADK Deployment Tools (`oscdimg.exe`, DISM
   module) and OZOLogger. Exits 0 when the configuration validates and no job
   failed, otherwise 1. **Verified**: tests E1-E6
+- The ADK is installed on this workstation (2026-12-16): its `oscdimg.exe` 2.56 is signed Valid by Microsoft Corporation and passes `Test-OZOMicrosoftSignature`. **Verified** by PaulBlart 2026-12-16.
 - No real image build has been run with 0.2.0 (needs the ADK, a Windows ISO
   and an elevated lab machine; M5).
 
@@ -125,7 +126,9 @@ only what's specific to this project.
   DeleteSubdirectoriesAndFiles, WriteAttributes, Delete, ChangePermissions,
   TakeOwnership, generic all or write), plus a non-admin owner; deny entries
   not subtracted. Names are Windows' account names (localised) or the SID.
-  **Verified**: tests A1-A7, A11-A14
+  **Verified**: tests A1-A7, A11-A14. `TempDir` is checked too (D16), with its
+  own advice text through the three-argument `WarnIfWritable` overload.
+  **Verified**: test A15
 - The oscdimg signature check is `Test-OZOMicrosoftSignature` (OZO): Valid
   status, CN Microsoft Corporation, O and issuer O Microsoft Corporation;
   the ADK's `oscdimg.exe` passes the default (OZO consolidation notes,

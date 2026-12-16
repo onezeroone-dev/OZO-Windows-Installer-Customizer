@@ -2,6 +2,12 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-16 (after PaulBlart's review)
+
+- Agents: Pshelly (called by the consultant)
+- PaulBlart reviewed de36547: D15's choices acceptable. M1 (create-then-Set-Acl window) accepted by the human, warn only (D16, SECURITY.md). L1 done: validation warns when `TempDir` can be changed by another account, naming the risk and the GUIDE's icacls fix (`WarnIfWritable` overload with its own advice text; other messages unchanged). Test A15 fails on de36547.
+- 122 passed on 5.1 and 7; PSScriptAnalyzer 0. STATUS: ADK now on this workstation (PaulBlart verified oscdimg 2.56).
+
 ## 2026-12-16
 
 - Agents: Pshelly (consolidation plan 1, Phase 2, called by the consultant)

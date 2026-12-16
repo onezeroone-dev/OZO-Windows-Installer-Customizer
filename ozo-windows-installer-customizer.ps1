@@ -239,6 +239,8 @@ Class OWICMain {
             $this.ozoLogger.Write("Temporary directory does not exist.","Error")
             $Return = $false
         }
+        # Warn if TempDir can be changed by other accounts: each job folder is created there and restricted a moment later, so such an account could change the job's files during the build (PaulBlart 2026-12-16 M1, accepted with this warning as the mitigation, D16)
+        $this.WarnIfWritable($this.Json.Paths.TempDir,"temporary folder","Another account that can change it could change a job's files while the image is being built. Allow only Administrators and SYSTEM to write to it, as the icacls step in the usage guide's Create an Imaging Directory Structure section shows.")
         # Determine if OscdimgPath is not set or the file does not exist
         If ([String]::IsNullOrEmpty($this.Json.Paths.OscdimgPath) -eq $true -Or (Test-Path -LiteralPath $this.Json.Paths.OscdimgPath -PathType Leaf) -eq $false) {
             # oscdimg.exe is not found; log the error
@@ -266,6 +268,11 @@ Class OWICMain {
     }
     # METHODS: WarnIfWritable method; logs a warning when a file or folder the script trusts can be changed by an account other than Administrators, SYSTEM and the account running the script (a warning, not a failure, so that existing setups keep working)
     Hidden [Void] WarnIfWritable([String] $Path,[String] $Description) {
+        # Call the three-argument overload with the risk and fix for inputs the script trusts
+        $this.WarnIfWritable($Path,$Description,"Whoever can change it controls what this script runs as Administrator or puts into the image. Allow only Administrators and SYSTEM to write to it.")
+    }
+    # METHODS: WarnIfWritable method; as above, with Advice (the risk and the fix) after the names in the warning
+    Hidden [Void] WarnIfWritable([String] $Path,[String] $Description,[String] $Advice) {
         # Local variables
         [String[]] $Writers    = @()
         [String]   $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
@@ -278,7 +285,7 @@ Class OWICMain {
                 # Determine if any other account can write to it
                 If (@($Writers).Count -gt 0) {
                     # Other accounts can write to it; warn
-                    $this.ozoLogger.Write(("The " + $Description + " " + $Path + " can be changed by " + ($Writers -Join(", ")) + ". Whoever can change it controls what this script runs as Administrator or puts into the image. Allow only Administrators and SYSTEM to write to it."),"Warning")
+                    $this.ozoLogger.Write(("The " + $Description + " " + $Path + " can be changed by " + ($Writers -Join(", ")) + ". " + $Advice),"Warning")
                 }
                 # Success
             } Catch {

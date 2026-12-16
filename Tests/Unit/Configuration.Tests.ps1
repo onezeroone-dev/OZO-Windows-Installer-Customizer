@@ -348,4 +348,16 @@ Describe "OWICMain permission and signature warnings (PaulBlart H1 and L1)" {
             @(Get-OWICWarning $Main | Where-Object { $_ -like "*can be changed by*" }).Count | Should -Be 0 -Because ($Acl.Keys -join ",")
         }
     }
+    It "A15 (PaulBlart 2026-12-16 L1): a TempDir that another account can change logs a warning saying the risk and the fix, and validation still passes (de36547 didn't check TempDir)" {
+        $Configuration = New-OWICValidConfiguration
+        $script:TempDir = $Configuration.Paths.TempDir
+        Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Writers @("S-1-5-11") } -ParameterFilter { [String]$LiteralPath -eq $script:TempDir }
+        $Main = New-OWICMain -ModuleName $script:M -Configuration (New-OWICConfigurationFile -Configuration $Configuration)
+        $Warnings = @(Get-OWICWarning $Main | Where-Object { $_ -like "*can be changed by*" })
+        $Warnings.Count | Should -Be 1
+        $Warnings[0] | Should -BeExactly ("The temporary folder " + $script:TempDir + " can be changed by " + (Get-OWICAccountName -Sid "S-1-5-11") + ". Another account that can change it could change a job's files while the image is being built. Allow only Administrators and SYSTEM to write to it, as the icacls step in the usage guide's Create an Imaging Directory Structure section shows.")
+        Should -Invoke -ModuleName $script:M -CommandName Get-Acl -ParameterFilter { [String]$LiteralPath -eq $script:TempDir } -Times 1 -Exactly
+        $Main.Validates | Should -BeTrue
+        $Main.ExitCode() | Should -Be 0
+    }
 }
