@@ -150,9 +150,9 @@ Class OWICMain {
                 # Create the job and add it to the jobs list
                 $newJob = [OWICJob]::new($jobJson)
                 $this.Jobs.Add($newJob)
-                # Warn if the job's answer file can be changed by non-admin users
+                # Warn if the job's answer file can be changed by other accounts
                 $this.WarnIfWritable($newJob.Json.Files.answerPath,"answer file")
-                # Iterate over the job's drivers folders; warn if one can be changed by non-admin users
+                # Iterate over the job's drivers folders; warn if one can be changed by other accounts
                 ForEach ($Driver in [OWICJson]::List($newJob.Json.Drivers)) {
                     $this.WarnIfWritable($Driver,"drivers folder")
                 }
@@ -190,7 +190,7 @@ Class OWICMain {
                 # Success; add any missing keys the script reads, so that a missing key is reported rather than stopping the script under Set-StrictMode
                 $this.Json = [OWICJson]::Normalize($this.Json,@("Paths","Jobs"))
                 $this.Json.Paths = [OWICJson]::Normalize($this.Json.Paths,@("TempDir","OscdimgPath"))
-                # Warn if the configuration file can be changed by non-admin users
+                # Warn if the configuration file can be changed by other accounts
                 $this.WarnIfWritable($this.jsonPath,"configuration file")
             } Catch {
                 # Failure
@@ -239,17 +239,17 @@ Class OWICMain {
             $this.ozoLogger.Write("Temporary directory does not exist.","Error")
             $Return = $false
         }
-        # Warn if TempDir can be changed by other accounts: each job folder is created there and restricted a moment later, so such an account could change the job's files during the build (PaulBlart 2026-12-16 M1, accepted with this warning as the mitigation, D16)
-        $this.WarnIfWritable($this.Json.Paths.TempDir,"temporary folder","Another account that can change it could change a job's files while the image is being built. Allow only Administrators and SYSTEM to write to it, as the icacls step in the usage guide's Create an Imaging Directory Structure section shows.")
+        # Warn if TempDir can be changed by other accounts; job folders are created there and restricted a moment later (accepted risk M1, D16)
+        $this.WarnIfWritable($this.Json.Paths.TempDir,"temporary folder","Such an account could change a job's files while the image is being built. Allow only Administrators and SYSTEM to write to it, as the icacls step in the usage guide's Create an Imaging Directory Structure section shows.")
         # Determine if OscdimgPath is not set or the file does not exist
         If ([String]::IsNullOrEmpty($this.Json.Paths.OscdimgPath) -eq $true -Or (Test-Path -LiteralPath $this.Json.Paths.OscdimgPath -PathType Leaf) -eq $false) {
             # oscdimg.exe is not found; log the error
             $this.ozoLogger.Write("Did not find oscdimg.exe.","Error")
             $Return = $false
         } Else {
-            # oscdimg.exe is found; warn if it can be changed by non-admin users
+            # oscdimg.exe is found; warn if it can be changed by other accounts
             $this.WarnIfWritable($this.Json.Paths.OscdimgPath,"oscdimg.exe")
-            # Try to check that it has a valid Authenticode signature from Microsoft Corporation (the signer of the ADK's oscdimg.exe); a file that fails the check is reported but does not stop the script
+            # Try to check that it has a valid Authenticode signature from Microsoft Corporation, the ADK's signer; a failed check warns but does not stop the script
             Try {
                 $signatureCheck = Test-OZOMicrosoftSignature -Path $this.Json.Paths.OscdimgPath -ErrorAction Stop
                 # Determine if the check fails; its Reason ends with a full stop
@@ -271,7 +271,7 @@ Class OWICMain {
         # Call the three-argument overload with the risk and fix for inputs the script trusts
         $this.WarnIfWritable($Path,$Description,"Whoever can change it controls what this script runs as Administrator or puts into the image. Allow only Administrators and SYSTEM to write to it.")
     }
-    # METHODS: WarnIfWritable method; as above, with Advice (the risk and the fix) after the names in the warning
+    # METHODS: WarnIfWritable method (three-argument overload); as above, with Advice (the risk and the fix) after the account names
     Hidden [Void] WarnIfWritable([String] $Path,[String] $Description,[String] $Advice) {
         # Local variables
         [String[]] $Writers    = @()
@@ -280,7 +280,7 @@ Class OWICMain {
         If ([String]::IsNullOrEmpty($Path) -eq $false -And (Test-Path -LiteralPath $Path) -eq $true) {
             # Path exists; try to read its permissions
             Try {
-                # Get the name of each account that an allow entry (inherited, or for the items inside a folder, included) lets write, delete, change attributes, change permissions or take ownership, and a non-admin owner; deny entries are not subtracted; leave out the account running the script, which is trusted already
+                # Get the names of accounts allowed to write, delete, change attributes or permissions, or take ownership (inherit-only entries count; deny entries are not subtracted), and of a non-admin owner; leave out the account running the script, which is trusted already
                 $Writers = [String[]]@(Get-OZOAclWriter -AclObject (Get-Acl -LiteralPath $Path -ErrorAction Stop) -ErrorAction Stop | Where-Object {$_.Sid -ne $currentSid} | ForEach-Object {[String]$_.Name})
                 # Determine if any other account can write to it
                 If (@($Writers).Count -gt 0) {

@@ -9,12 +9,18 @@ For setting up the imaging folders, preparing answer files and writing the confi
 ## Prerequisites
 - Windows, with Windows PowerShell 5.1 or PowerShell 7, run as Administrator.
 - The [Windows Assessment and Deployment Kit](https://learn.microsoft.com/windows-hardware/get-started/adk-install) (ADK), installed with the _Deployment Tools_ feature. It provides Windows System Image Manager, the DISM PowerShell module and `oscdimg.exe`.
-- The `Dism` module, from the ADK, and, from the PowerShell Gallery, the [OZO](https://github.com/onezeroone-dev/OZO-PowerShell-Module) module, version 1.10.0 or later, the [OZOFiles](https://github.com/onezeroone-dev/OZOFiles-PowerShell-Module) module, version 1.3.0 or later, and the [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module) module. The script declares them with `#Requires`, so it won't start without them.
+- The `Dism` module, from the ADK.
+- From the PowerShell Gallery, the [OZO](https://github.com/onezeroone-dev/OZO-PowerShell-Module) module (version 1.10.0 or later), the [OZOFiles](https://github.com/onezeroone-dev/OZOFiles-PowerShell-Module) module (version 1.3.0 or later) and the [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module) module. The script declares all of these modules with `#Requires`, so it won't start without them.
 
-Optionally, the [OZO Windows Event Log Provider Setup](https://github.com/onezeroone-dev/OZO-Windows-Event-Log-Provider-Setup/blob/main/README.md) script registers the _One Zero One_ event log provider that OZOLogger writes to. To install the modules and set up the provider, run these in an Administrator PowerShell session:
+To install the modules from the PowerShell Gallery, run this in an Administrator PowerShell session:
 
 ```powershell
 Install-Module -Name OZO, OZOFiles, OZOLogger
+```
+
+Optionally, the [OZO Windows Event Log Provider Setup](https://github.com/onezeroone-dev/OZO-Windows-Event-Log-Provider-Setup/blob/main/README.md) script registers the _One Zero One_ event log provider that OZOLogger writes to. To set it up, run these in an Administrator PowerShell session:
+
+```powershell
 Install-Script -Name ozo-windows-event-log-provider-setup
 ozo-windows-event-log-provider-setup.ps1
 ```
@@ -69,7 +75,7 @@ The script writes its progress to the console and the Windows Event Log, and doe
 
 ## Notes
 - Run the script in an Administrator PowerShell session. It declares `#Requires -RunAsAdministrator`, so it won't start in a session that isn't elevated.
-- The script trusts its configuration file and the files and folders it names: they decide what runs as Administrator and what goes into every computer installed from the ISO. Allow only Administrators and SYSTEM to change them; the [usage guide](GUIDE.md#create-an-imaging-directory-structure) shows how. The script logs a warning when the configuration file, the `TempDir` folder, `oscdimg.exe`, an answer file or a drivers folder can be changed by any account other than Administrators, SYSTEM and the account running the script (including an owner that is another account), and when `oscdimg.exe` doesn't have a valid Authenticode signature from Microsoft Corporation.
+- The script trusts its configuration file and the files and folders it names: they decide what runs as Administrator and what goes into every computer installed from the ISO. Allow only Administrators and SYSTEM to change them; the [usage guide](GUIDE.md#create-an-imaging-directory-structure) shows how. The script logs a warning when the configuration file, the `TempDir` folder, `oscdimg.exe`, an answer file or a drivers folder can be changed by any account other than Administrators, SYSTEM and the account running the script (including another account that owns it), and when `oscdimg.exe` doesn't have a valid Authenticode signature from Microsoft Corporation.
 - Each job's temporary folder allows only Administrators and SYSTEM, and is owned by Administrators. If the script can't set those permissions, the job fails before anything is mounted.
 - Messages go to the _One Zero One_ event log provider when [OZO Windows Event Log Provider Setup](https://github.com/onezeroone-dev/OZO-Windows-Event-Log-Provider-Setup/blob/main/README.md) has been run, and otherwise to the _Microsoft-Windows-PowerShell_ provider, under event ID 4100.
 

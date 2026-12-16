@@ -26,7 +26,7 @@ Approved plans are kept in [plans/](plans/), named
 
 ## Other project docs
 
-- [../README.md](../README.md): prerequisites (ADK Deployment Tools, DISM and OZOLogger modules), installation, parameters, logging, image credits.
+- [../README.md](../README.md): prerequisites (ADK Deployment Tools; Dism, OZO, OZOFiles and OZOLogger modules), installation, parameters, logging, image credits.
 - [../GUIDE.md](../GUIDE.md): imaging folder layout, preparing catalogs, answer files and AppX lists, the JSON schema, running a build.
 - [../example-configuration.json](../example-configuration.json): a two-job example configuration.
 - [../Example Answer Files/](../Example%20Answer%20Files/): Windows 11 Pro 22H2 and 24H2 example `Autounattend.xml` files.
