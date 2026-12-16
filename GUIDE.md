@@ -189,9 +189,9 @@ ozo-windows-installer-customizer -Configuration "C:\Imaging\Configuration\ozo-wi
 
 While it runs, the script:
 
-* Logs a warning, without stopping, when the configuration file, `oscdimg.exe`, a job's answer file or one of its drivers folders can be changed by Users, Authenticated Users, Everyone or INTERACTIVE, or when their permissions can't be read. If you see one, apply the permissions in [Create an Imaging Directory Structure](#create-an-imaging-directory-structure). The check doesn't subtract deny entries, so a warning can occasionally be a false alarm.
-* Logs a warning when `oscdimg.exe` doesn't have a valid Authenticode signature. Use the copy installed by the ADK.
-* Creates a temporary folder for each job under `TempDir`, allows only Administrators and SYSTEM into it, and deletes it when the job ends. If the permissions can't be set, the job fails before anything is mounted. With `-NoCleanup`, the folder is kept, and only administrators can open it.
+* Logs a warning, without stopping, when the configuration file, `oscdimg.exe`, a job's answer file or one of its drivers folders can be changed by any account other than Administrators, SYSTEM and the account running the script, or when their permissions can't be read. "Changed" includes writing, deleting, changing attributes or permissions and taking ownership, of the item itself or, for a folder, of the items inside it; an owner that is another account counts too, because an owner can change the permissions. If you see one, apply the permissions in [Create an Imaging Directory Structure](#create-an-imaging-directory-structure). The check doesn't subtract deny entries, so a warning can occasionally be a false alarm.
+* Logs a warning when `oscdimg.exe` doesn't have a valid Authenticode signature from Microsoft Corporation. Use the copy installed by the ADK.
+* Creates a temporary folder for each job under `TempDir`, allows only Administrators and SYSTEM into it, makes Administrators its owner, and deletes it when the job ends. If the permissions can't be set, the job fails before anything is mounted. With `-NoCleanup`, the folder is kept, and only administrators can open it.
 
 The script exits with `0` when the configuration validates and no enabled job failed, and with `1` otherwise; the [README](README.md#outputs) lists the exit codes. Messages also go to the Windows Event Log, as described in the README's [Notes](README.md#notes).
 

@@ -16,7 +16,14 @@ only what's specific to this project.
   `-ScriptPath <copy>` runs the same tests against another copy of the
   script (for example v0.1.0, saved with `git show 6df20c1:ozo-windows-installer-customizer.ps1`) to show which
   bugs they catch. **Verified** 2026-12-13: 103 passed, 0 failed on 5.1 and
-  on 7.6.11 (Pester 6.2.0).
+  on 7.6.11 (Pester 6.2.0). **Verified** 2026-12-16 after the consolidation
+  switch: 121 passed, 0 failed on 5.1 and on 7 (Pester 6.2.0); against the
+  pre-switch script 30 fail (every new-behaviour test).
+- **The tests need the development OZO (1.10.0+) and OZOFiles (1.3.0+)
+  modules** cloned beside this repo (`..\OZO-PowerShell-Module`,
+  `..\OZOFiles-PowerShell-Module`, development branches);
+  `OWICTestSupport.ps1` imports them (OZO first) and throws if they're
+  missing, older, or another copy is already loaded. Never a Gallery copy.
 - **Lint:** `Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1`
   (Error and Warning), plus `-Severity Information` separately. Both report
   nothing (PSScriptAnalyzer 1.25.0). **Verified** 2026-12-13
@@ -35,7 +42,10 @@ only what's specific to this project.
   script text between the `Param` block and the `# MAIN` line (so
   `Set-StrictMode` and the classes), with a throwing `New-OZOLogger` stub,
   and imports it under a unique name. `Mock -ModuleName` then reaches the
-  class methods (Verified on 5.1 and 7).
+  class methods (Verified on 5.1 and 7). The shared functions the classes
+  call (`Get-OZOAclWriter`, `New-OZOAdminOnlyDirectorySecurity`,
+  `Test-OZOMicrosoftSignature`) resolve to the dev modules imported into the
+  session, so they can be mocked in the test module's scope too.
 - `Set-OWICFailClosedMock` mocks every DISM, disk image and process command
   to throw and record; `New-Item`/`Remove-Item` pass through only inside
   TestDrive; `Copy-Item`/`Move-Item` record and do nothing. The runner
@@ -44,17 +54,30 @@ only what's specific to this project.
   only from an `MSFT_DiskImage` CIM instance, so the `Get-DiskImage` fake is
   `New-CimInstance -ClientOnly`. A `PSCustomObject` fails binding and the
   mount step fails. **Verified** 2026-12-13
-- `ExitCode.Tests.ps1` runs a sandbox copy (no `#Requires` line) with `-File`
-  in a child process; each external command is shadowed by a function that
-  prints `CANARY <name>` and throws.
-- `Set-Acl` is fail-closed and recorded; `Get-Acl` and
-  `Get-AuthenticodeSignature` are mocked by default to an admin-only ACL
-  (`New-OWICFakeAcl`) and a `Valid` signature. The sandbox copy stubs
-  `Set-Acl` as a no-op (prints `STUB Set-Acl`), but runs the real read-only
-  `Get-Acl` and `Get-AuthenticodeSignature` on TestDrive files.
+- `ExitCode.Tests.ps1` and `Requires.Tests.ps1` run a sandbox copy with
+  `-File` in a child process; line 1 keeps `#Requires -Modules` and loses
+  only `-RunAsAdministrator`, and the child's `PSModulePath` is a fake
+  OZOLogger, the dev OZO and OZOFiles (or fakes just below the minimums) and
+  System32's module folder (Dism). Each external command is shadowed by a
+  function that prints `CANARY <name>` and throws; the copy prints
+  `STUB MODULE <name> <version> <base>` for the loaded OZO modules.
+  `Requires.Tests.ps1` (RQ1-RQ4) runs a 5.1 and a 7 child whatever edition
+  runs the suite. **Verified** 2026-12-16: with Dism, OZO 1.10.0, OZOFiles
+  1.3.0 and a fake OZOLogger loaded by `#Requires`, `exit 1` stays 1 under
+  `-File` on 5.1 and 7.
+- `Set-Acl` is fail-closed and recorded; `Get-Acl` is mocked by default to
+  an admin-only ACL (`New-OWICFakeAcl`, which can also set `-Owner` and
+  `-WriterRights`) and `Get-OZOAclWriter` runs for real on it;
+  `Test-OZOMicrosoftSignature` is mocked by default to Valid. Signature tests
+  that need the real function re-mock it as
+  `OZO\Test-OZOMicrosoftSignature @PesterBoundParameters` (module-qualified,
+  so it doesn't call the mock) and mock `Get-AuthenticodeSignature
+  -ModuleName OZO`. The sandbox copy stubs `Set-Acl` as a no-op (prints
+  `STUB Set-Acl`), but runs the real read-only `Get-Acl`,
+  `Get-OZOAclWriter` and `Test-OZOMicrosoftSignature` on TestDrive files.
 - Test IDs: C (configuration), J (job validation), S (build steps), K
   (cleanup), E (exit codes), P (script file), A (permission and signature
-  warnings).
+  warnings), RQ (module prerequisites in a child process).
 
 ## Architecture and key facts
 
@@ -85,14 +108,29 @@ only what's specific to this project.
   (its XMP `xmpRights:WebStatement` is the Pexels page). The JPEG's EXIF has
   a GPS IFD (seen with `file`; contents not inspected). **Verified** 2026-12-13
 - Each job folder gets a protected ACL (Administrators and SYSTEM full
-  control, OI/CI) via `Set-Acl` with a fresh `DirectorySecurity` before its
-  subfolders are made (D10). `Set-Acl` with that object changes only the
-  DACL, and an unelevated owner can set it on 5.1 and 7. **Verified**
-  2026-12-13 in a throwaway `%TEMP%` folder (icacls showed only SYSTEM and
-  Administrators).
-- `WarnIfWritable` matches allow entries by SID, ignores inherit-only and
-  deny entries, and checks WriteData, AppendData, ChangePermissions and
-  TakeOwnership (D11). **Verified**: tests A1-A7
+  control, OI/CI, owner Administrators) via `Set-Acl` with
+  `New-OZOAdminOnlyDirectorySecurity` (OZOFiles) before its subfolders are
+  made (D10, D15). Before D15 the object named no owner, so `Set-Acl`
+  changed only the DACL and worked unelevated (**Verified** 2026-12-13).
+  Now it also writes the owner, which needs an elevated session (OZOFiles
+  notes, Verified there that unelevated fails atomically); the script is
+  `-RunAsAdministrator`. That an elevated `Set-Acl` with this object sets
+  the owner is **Inferred** (from the module's help; not run here, no
+  elevation allowed in tests): check in M5.
+- `WarnIfWritable` uses `Get-OZOAclWriter -AclObject (Get-Acl ...)` with the
+  module's broad default and drops the account running the script (D15):
+  any allow entry (inherit-only included) for an account other than
+  Administrators, SYSTEM, CREATOR OWNER or OWNER RIGHTS that grants a
+  write-type right (WriteData, AppendData, WriteExtendedAttributes,
+  DeleteSubdirectoriesAndFiles, WriteAttributes, Delete, ChangePermissions,
+  TakeOwnership, generic all or write), plus a non-admin owner; deny entries
+  not subtracted. Names are Windows' account names (localised) or the SID.
+  **Verified**: tests A1-A7, A11-A14
+- The oscdimg signature check is `Test-OZOMicrosoftSignature` (OZO): Valid
+  status, CN Microsoft Corporation, O and issuer O Microsoft Corporation;
+  the ADK's `oscdimg.exe` passes the default (OZO consolidation notes,
+  Verified there 2026-12-15). Still a warning only (D15). **Verified**:
+  tests A8-A10
 - A target path with a space is quoted for oscdimg; spaces in the `-l` label
   become `_` (D12). Whether oscdimg accepts the quotes is a **Hypothesis**
   until M5.

@@ -1,4 +1,4 @@
-#Requires -Modules Dism,OZOLogger -Version 5.1 -RunAsAdministrator
+#Requires -Modules Dism,@{ModuleName="OZO";ModuleVersion="1.10.0"},@{ModuleName="OZOFiles";ModuleVersion="1.3.0"},OZOLogger -Version 5.1 -RunAsAdministrator
 
 <#PSScriptInfo
     .VERSION 0.2.0
@@ -10,7 +10,7 @@
     .LICENSEURI https://github.com/onezeroone-dev/OZO-Windows-Installer-Customizer/blob/main/LICENSE
     .PROJECTURI https://github.com/onezeroone-dev/OZO-Windows-Installer-Customizer
     .ICONURI
-    .EXTERNALMODULEDEPENDENCIES Dism,OZOLogger
+    .EXTERNALMODULEDEPENDENCIES Dism,OZO,OZOFiles,OZOLogger
     .REQUIREDSCRIPTS
     .EXTERNALSCRIPTDEPENDENCIES
     .RELEASENOTES https://github.com/onezeroone-dev/OZO-Windows-Installer-Customizer/blob/main/CHANGELOG.md
@@ -87,41 +87,6 @@ Class OWICJson {
     static [String[]] List([Object] $Value) {
         # Return
         return [String[]]@(@($Value) | Where-Object {$null -ne $_ -And [String]::IsNullOrEmpty([String]$_) -eq $false} | ForEach-Object {[String]$_})
-    }
-}
-
-# OWICAcl class
-Class OWICAcl {
-    # METHODS: AdminOnlyDirectorySecurity static method; returns permissions that grant full control to Administrators (S-1-5-32-544) and SYSTEM (S-1-5-18) only, inherited by every subfolder and file, with inheritance from the parent removed
-    static [System.Security.AccessControl.DirectorySecurity] AdminOnlyDirectorySecurity() {
-        # Control variable
-        [System.Security.AccessControl.DirectorySecurity] $Return = (New-Object -TypeName System.Security.AccessControl.DirectorySecurity)
-        # Remove inheritance from the parent without copying the inherited entries
-        $Return.SetAccessRuleProtection($true,$false)
-        # Iterate over the Administrators and SYSTEM SIDs
-        ForEach ($Sid in @("S-1-5-32-544","S-1-5-18")) {
-            # Grant full control to this folder, its subfolders and files
-            $Return.AddAccessRule((New-Object -TypeName System.Security.AccessControl.FileSystemAccessRule -ArgumentList ([System.Security.Principal.SecurityIdentifier]$Sid),([System.Security.AccessControl.FileSystemRights]::FullControl),([System.Security.AccessControl.InheritanceFlags]"ContainerInherit, ObjectInherit"),([System.Security.AccessControl.PropagationFlags]::None),([System.Security.AccessControl.AccessControlType]::Allow)))
-        }
-        # Return
-        return $Return
-    }
-    # METHODS: NonAdminWriters static method; returns the broad non-admin principals (Users, Authenticated Users, Everyone, INTERACTIVE) that an allow entry lets write to, take ownership of or change the permissions of the object itself; entries that apply only to children are ignored, and deny entries are not subtracted
-    static [String[]] NonAdminWriters([System.Security.AccessControl.FileSystemSecurity] $Acl) {
-        # Local variables
-        [Hashtable] $Principals = @{"S-1-5-32-545" = "Users"; "S-1-5-11" = "Authenticated Users"; "S-1-1-0" = "Everyone"; "S-1-5-4" = "INTERACTIVE"}
-        [Int32]     $writeMask  = [Int32]([System.Security.AccessControl.FileSystemRights]"WriteData, AppendData, ChangePermissions, TakeOwnership")
-        [System.Collections.Generic.List[String]] $Return = @()
-        # Iterate over the explicit and inherited access rules by SID, so that the names do not depend on the system language
-        ForEach ($Rule in @($Acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]))) {
-            # Determine if this is an allow entry for a broad non-admin principal that applies to the object itself and grants a write right
-            If ($Rule.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow -And $Principals.ContainsKey($Rule.IdentityReference.Value) -And ($Rule.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -eq 0 -And ([Int32]$Rule.FileSystemRights -band $writeMask) -ne 0 -And $Return.Contains($Principals[$Rule.IdentityReference.Value]) -eq $false) {
-                # Entry lets a broad non-admin principal write; add its name
-                $Return.Add($Principals[$Rule.IdentityReference.Value])
-            }
-        }
-        # Return
-        return [String[]]$Return.ToArray()
     }
 }
 
@@ -282,13 +247,13 @@ Class OWICMain {
         } Else {
             # oscdimg.exe is found; warn if it can be changed by non-admin users
             $this.WarnIfWritable($this.Json.Paths.OscdimgPath,"oscdimg.exe")
-            # Try to check its Authenticode signature; a signature that is not valid is reported but does not stop the script
+            # Try to check that it has a valid Authenticode signature from Microsoft Corporation (the signer of the ADK's oscdimg.exe); a file that fails the check is reported but does not stop the script
             Try {
-                [String] $signatureStatus = [String](Get-AuthenticodeSignature -LiteralPath $this.Json.Paths.OscdimgPath -ErrorAction Stop).Status
-                # Determine if the signature is not valid
-                If ($signatureStatus -ne "Valid") {
-                    # Signature is not valid; warn
-                    $this.ozoLogger.Write(("The Authenticode signature of oscdimg.exe at " + $this.Json.Paths.OscdimgPath + " is not valid (" + $signatureStatus + "). Use the copy installed by the Windows ADK Deployment Tools."),"Warning")
+                $signatureCheck = Test-OZOMicrosoftSignature -Path $this.Json.Paths.OscdimgPath -ErrorAction Stop
+                # Determine if the check fails; its Reason ends with a full stop
+                If ($signatureCheck.Valid -ne $true) {
+                    # Check fails; warn
+                    $this.ozoLogger.Write(("The oscdimg.exe " + $this.Json.Paths.OscdimgPath + " is not trusted, because " + $signatureCheck.Reason + " Use the copy installed by the Windows ADK Deployment Tools."),"Warning")
                 }
                 # Success
             } Catch {
@@ -299,18 +264,20 @@ Class OWICMain {
         # Return
         return $Return
     }
-    # METHODS: WarnIfWritable method; logs a warning when a file or folder the script trusts can be changed by broad non-admin principals (a warning, not a failure, so that existing setups keep working)
+    # METHODS: WarnIfWritable method; logs a warning when a file or folder the script trusts can be changed by an account other than Administrators, SYSTEM and the account running the script (a warning, not a failure, so that existing setups keep working)
     Hidden [Void] WarnIfWritable([String] $Path,[String] $Description) {
         # Local variables
-        [String[]] $Writers = @()
+        [String[]] $Writers    = @()
+        [String]   $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
         # Determine if the path is set and exists; validation reports missing paths
         If ([String]::IsNullOrEmpty($Path) -eq $false -And (Test-Path -LiteralPath $Path) -eq $true) {
             # Path exists; try to read its permissions
             Try {
-                $Writers = [OWICAcl]::NonAdminWriters((Get-Acl -LiteralPath $Path -ErrorAction Stop))
-                # Determine if any broad non-admin principal can write to it
+                # Get the name of each account that an allow entry (inherited, or for the items inside a folder, included) lets write, delete, change attributes, change permissions or take ownership, and a non-admin owner; deny entries are not subtracted; leave out the account running the script, which is trusted already
+                $Writers = [String[]]@(Get-OZOAclWriter -AclObject (Get-Acl -LiteralPath $Path -ErrorAction Stop) -ErrorAction Stop | Where-Object {$_.Sid -ne $currentSid} | ForEach-Object {[String]$_.Name})
+                # Determine if any other account can write to it
                 If (@($Writers).Count -gt 0) {
-                    # Broad non-admin principals can write to it; warn
+                    # Other accounts can write to it; warn
                     $this.ozoLogger.Write(("The " + $Description + " " + $Path + " can be changed by " + ($Writers -Join(", ")) + ". Whoever can change it controls what this script runs as Administrator or puts into the image. Allow only Administrators and SYSTEM to write to it."),"Warning")
                 }
                 # Success
@@ -620,9 +587,9 @@ Class OWICJob {
         # Try to create jobTempDir
         Try {
             New-Item -ItemType Directory -Path $this.jobTempDir -ErrorAction Stop
-            # Folder created; try to allow only Administrators and SYSTEM into it before anything is copied there, so that other users cannot change the image contents during the build
+            # Folder created; try to allow only Administrators and SYSTEM into it, and make Administrators its owner, before anything is copied there, so that other users (and the running account's own unelevated processes, through the owner's right to change permissions) cannot change the image contents during the build
             Try {
-                Set-Acl -LiteralPath $this.jobTempDir -AclObject ([OWICAcl]::AdminOnlyDirectorySecurity()) -ErrorAction Stop
+                Set-Acl -LiteralPath $this.jobTempDir -AclObject (New-OZOAdminOnlyDirectorySecurity -ErrorAction Stop) -ErrorAction Stop
                 # Success
             } Catch {
                 # Failure; log it (the folder exists, so Cleanup removes it)

@@ -2,6 +2,12 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-16
+
+- Agents: Pshelly (consolidation plan 1, Phase 2, called by the consultant)
+- Switched to `Get-OZOAclWriter` (broad default, running account left out), `New-OZOAdminOnlyDirectorySecurity` (job folder now owned by Administrators) and `Test-OZOMicrosoftSignature` (still a warning); removed `OWICAcl`; `#Requires` OZO 1.10.0 and OZOFiles 1.3.0. D15. Folded into 0.2.0's CHANGELOG; README, GUIDE updated.
+- Tests load the dev modules from sibling repos; sandbox children keep `#Requires -Modules`; new `Requires.Tests.ps1` (RQ1-RQ4, 5.1 and 7 children) and A9b-A14, S16 owner check. 121 passed on 5.1 and 7; 30 fail against the pre-switch script; operator-exclusion mutant killed by A14. PSScriptAnalyzer 0 at every severity.
+
 ## 2026-12-13 (handoff)
 
 - Agents: consultant, Pshelly, PaulBlart, Lawra, Commela

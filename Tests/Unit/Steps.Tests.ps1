@@ -153,7 +153,7 @@ Describe "OWICJob.CustomizeISO" {
         @(Get-OWICCall -Command "Copy-Item").Count | Should -Be 0
         Test-Path -LiteralPath $Job.jobTempDir | Should -BeFalse
     }
-    It "S16: the job temporary folder allows only Administrators and SYSTEM, without inheritance, before anything else is created in it (PaulBlart H1)" {
+    It "S16: the job temporary folder allows only Administrators and SYSTEM, without inheritance, and is owned by Administrators, before anything else is created in it (PaulBlart H1)" {
         $Job = Invoke-OWICBuild
         $Job.Success | Should -BeTrue -Because ($Job.Messages -join "; ")
         $Acl = @(Get-OWICCall -Command "Set-Acl")
@@ -161,6 +161,8 @@ Describe "OWICJob.CustomizeISO" {
         [String]$Acl[0].Parameters.LiteralPath | Should -Be $Job.jobTempDir
         $Object = $Acl[0].Parameters.AclObject
         $Object.AreAccessRulesProtected | Should -BeTrue
+        # Consolidation: New-OZOAdminOnlyDirectorySecurity also makes Administrators the owner (the class it replaced set no owner)
+        $Object.GetOwner([System.Security.Principal.SecurityIdentifier]).Value | Should -Be "S-1-5-32-544"
         $Rules = @($Object.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
         @($Rules | ForEach-Object { $_.IdentityReference.Value } | Sort-Object) | Should -Be @("S-1-5-18", "S-1-5-32-544")
         ForEach ($Rule in $Rules) {

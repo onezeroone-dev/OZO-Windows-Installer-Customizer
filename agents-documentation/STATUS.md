@@ -6,6 +6,10 @@ Last handoff: 2026-12-13 (consultant, with Pshelly, PaulBlart, Lawra and Commela
 
 Version 0.2.0 (not published) is on `development`, brought to the house standard on 2026-12-13 while the human slept; the human approved the onboarding plan the same day (DECISIONS D14). Drivers are now added and AppX packages removed (both silently did nothing in 0.1.0), oscdimg failures and a missing `oscdimg.exe` or `sourceISOPath` fail the job, cleanup discards a WIM left mounted and never deletes a folder holding a live mount, the script exits 0/1, `-WhatIf`/`-Confirm` skip whole jobs, and StrictMode is on. The Pester suite (**103 tests**) passes on 5.1 and 7; PSScriptAnalyzer is clean with `PSScriptAnalyzerSettings.psd1`. Open questions were decided on the human's behalf in [DECISIONS.md](DECISIONS.md) D2-D13, each marked **For the human to review**.
 
+## Consolidation (2026-12-16, Pshelly; the pause above still holds for the next steps below)
+
+Consolidation plan 1, Phase 2 is done on `development`: the permission and signature checks use the shared `Get-OZOAclWriter`, `New-OZOAdminOnlyDirectorySecurity` (OZOFiles 1.3.0) and `Test-OZOMicrosoftSignature` (OZO 1.10.0), and the script requires both modules (D15). The writable-input warning is now broader (any account but Administrators, SYSTEM and the running account; a non-admin owner; inherit-only entries; Delete and attribute rights), the oscdimg warning also fires for a non-Microsoft signer, and the job folder is owned by Administrators. **Suite: 121 tests** pass on 5.1 and 7 (they need the dev OZO and OZOFiles cloned beside this repo). **Before release:** OZO 1.10.0 and OZOFiles 1.3.0 must be on the Gallery first. **For PaulBlart:** the choices in D15 (owner, running account left out). **M5 adds:** check an elevated `Set-Acl` with the Administrators owner works (Inferred).
+
 ## Security: PaulBlart H1 (HIGH), open until the human confirms it closed
 
 PaulBlart's review: [reviews/paulblart-security-review-2026-12-13.md](reviews/paulblart-security-review-2026-12-13.md). **H1:** the guide's setup left the input folders writable by Authenticated Users, so a non-admin could change what an elevated build injects. Fixed in the script (job temp folder restricted to Administrators and SYSTEM; warnings for a writable configuration file, `oscdimg.exe`, answer file or drivers folder; warning when oscdimg's signature isn't Valid, L1) and in GUIDE.md (an `icacls` step on `C:\Imaging`). D10, D11. It stays open until the human confirms it's closed.
@@ -34,4 +38,4 @@ None.
 
 ## Open questions
 
-- D2-D13, start year, H1 (step 5).
+- D2-D13, start year, H1 (step 5); D15's choices (owner, running account left out of the warning).

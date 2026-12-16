@@ -192,6 +192,23 @@ Describe "OWICMain permission and signature warnings (PaulBlart H1 and L1)" {
             Param ($Main)
             return @($Main.ozoLogger.Entries | Where-Object { $_.Level -eq "Warning" } | ForEach-Object { $_.Message })
         }
+        Function Get-OWICAccountName {
+            # The account name Get-OZOAclWriter reports for a SID: translated in the system's language, or the SID itself
+            Param ([String] $Sid)
+            Try { return ([System.Security.Principal.SecurityIdentifier]$Sid).Translate([System.Security.Principal.NTAccount]).Value } Catch { return $Sid }
+        }
+        Function Get-OWICWriterWarning {
+            # The writable-input warning text for a description, a path and the writers' names
+            Param ([String] $Description, [String] $Path, [String] $Names)
+            return ("The " + $Description + " " + $Path + " can be changed by " + $Names + ". Whoever can change it controls what this script runs as Administrator or puts into the image. Allow only Administrators and SYSTEM to write to it.")
+        }
+        $script:CurrentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        # A SID that names no account here, so it is reported as the SID itself
+        $script:StrangerSid = "S-1-5-21-1111111111-2222222222-3333333333-1001"
+        # A real certificate in memory, valid but not from Microsoft, for a signature whose status is Valid (CertificateRequest needs .NET Framework 4.7.2 or later on 5.1)
+        $Key = [System.Security.Cryptography.RSA]::Create(2048)
+        $Request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new([System.Security.Cryptography.X509Certificates.X500DistinguishedName]::new("CN=Contoso Tools, O=Contoso Ltd"), $Key, [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        $script:ContosoCertificate = $Request.CreateSelfSigned([DateTimeOffset]::Now.AddDays(-1), [DateTimeOffset]::Now.AddDays(1))
     }
     It "A1: admin-only permissions and a valid signature log no warning" {
         $Main = New-OWICMain -ModuleName $script:M -Configuration (New-OWICConfigurationFile -Configuration (New-OWICValidConfiguration))
@@ -211,16 +228,13 @@ Describe "OWICMain permission and signature warnings (PaulBlart H1 and L1)" {
         $Main = New-OWICMain -ModuleName $script:M -Configuration $Path
         $Warnings = @(Get-OWICWarning $Main | Where-Object { $_ -like "The configuration file *" })
         $Warnings.Count | Should -Be 1
-        $Warnings[0] | Should -Be ("The configuration file " + $Path + " can be changed by " + $Name + ". Whoever can change it controls what this script runs as Administrator or puts into the image. Allow only Administrators and SYSTEM to write to it.")
+        $Warnings[0] | Should -Be (Get-OWICWriterWarning -Description "configuration file" -Path $Path -Names (Get-OWICAccountName -Sid $Sid))
         $Main.Validates | Should -BeTrue
         $Main.ExitCode() | Should -Be 0
     }
-    It "A3: read-only access, inherit-only entries and deny entries for broad principals log no warning" {
+    It "A3: read-only access and deny entries for broad principals log no warning" {
         $Path = New-OWICConfigurationFile -Configuration (New-OWICValidConfiguration)
         Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Readers @("S-1-5-32-545", "S-1-5-11") }
-        $Main = New-OWICMain -ModuleName $script:M -Configuration $Path
-        @(Get-OWICWarning $Main | Where-Object { $_ -like "*can be changed by*" }).Count | Should -Be 0
-        Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Writers @("S-1-5-11") -InheritOnly }
         $Main = New-OWICMain -ModuleName $script:M -Configuration $Path
         @(Get-OWICWarning $Main | Where-Object { $_ -like "*can be changed by*" }).Count | Should -Be 0
         Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Writers @("S-1-1-0") -Deny }
@@ -231,14 +245,15 @@ Describe "OWICMain permission and signature warnings (PaulBlart H1 and L1)" {
         Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Writers @("S-1-5-11", "S-1-5-32-545", "S-1-5-11") }
         $Path = New-OWICConfigurationFile -Configuration (New-OWICValidConfiguration)
         $Main = New-OWICMain -ModuleName $script:M -Configuration $Path
-        @(Get-OWICWarning $Main | Where-Object { $_ -like "The configuration file *" })[0] | Should -Match "can be changed by (Authenticated Users, Users|Users, Authenticated Users)\."
+        $Names = @((Get-OWICAccountName -Sid "S-1-5-11"), (Get-OWICAccountName -Sid "S-1-5-32-545"))
+        @(Get-OWICWarning $Main | Where-Object { $_ -like "The configuration file *" })[0] | Should -BeIn @((Get-OWICWriterWarning -Description "configuration file" -Path $Path -Names ($Names -join ", ")), (Get-OWICWriterWarning -Description "configuration file" -Path $Path -Names ($Names[1] + ", " + $Names[0])))
     }
     It "A5: a writable oscdimg.exe logs a warning" {
         $Configuration = New-OWICValidConfiguration
         $script:Oscdimg = $Configuration.Paths.OscdimgPath
         Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Writers @("S-1-5-32-545") } -ParameterFilter { [String]$LiteralPath -eq $script:Oscdimg }
         $Main = New-OWICMain -ModuleName $script:M -Configuration (New-OWICConfigurationFile -Configuration $Configuration)
-        @(Get-OWICWarning $Main) | Should -Contain ("The oscdimg.exe " + $script:Oscdimg + " can be changed by Users. Whoever can change it controls what this script runs as Administrator or puts into the image. Allow only Administrators and SYSTEM to write to it.")
+        @(Get-OWICWarning $Main) | Should -Contain (Get-OWICWriterWarning -Description "oscdimg.exe" -Path $script:Oscdimg -Names (Get-OWICAccountName -Sid "S-1-5-32-545"))
         $Main.Validates | Should -BeTrue
     }
     It "A6: a writable answer file and drivers folder each log a warning, and the job still validates" {
@@ -247,8 +262,8 @@ Describe "OWICMain permission and signature warnings (PaulBlart H1 and L1)" {
         Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Writers @("S-1-5-11") } -ParameterFilter { $script:Writable -contains [String]$LiteralPath }
         $Main = New-OWICMain -ModuleName $script:M -Configuration (New-OWICConfigurationFile -Configuration (New-OWICValidConfiguration -Jobs @($Job))) -Cmdlet $script:Decline
         $Warnings = @(Get-OWICWarning $Main)
-        $Warnings | Should -Contain ("The answer file " + $Job.Files.answerPath + " can be changed by Authenticated Users. Whoever can change it controls what this script runs as Administrator or puts into the image. Allow only Administrators and SYSTEM to write to it.")
-        $Warnings | Should -Contain ("The drivers folder " + $Job.Drivers[0] + " can be changed by Authenticated Users. Whoever can change it controls what this script runs as Administrator or puts into the image. Allow only Administrators and SYSTEM to write to it.")
+        $Warnings | Should -Contain (Get-OWICWriterWarning -Description "answer file" -Path $Job.Files.answerPath -Names (Get-OWICAccountName -Sid "S-1-5-11"))
+        $Warnings | Should -Contain (Get-OWICWriterWarning -Description "drivers folder" -Path $Job.Drivers[0] -Names (Get-OWICAccountName -Sid "S-1-5-11"))
         $Main.Jobs[0].Validates | Should -BeTrue
         $Main.ExitCode() | Should -Be 0
     }
@@ -259,21 +274,78 @@ Describe "OWICMain permission and signature warnings (PaulBlart H1 and L1)" {
         @(Get-OWICWarning $Main) | Should -Contain ("Unable to read the permissions of the configuration file " + $Path + ".")
         $Main.Validates | Should -BeTrue
     }
-    It "A8: an oscdimg.exe whose signature is <Status> logs a warning, and validation still passes" -ForEach @(
+    It "A8: an oscdimg.exe whose signature is <Status> logs a warning with the reason from Test-OZOMicrosoftSignature, and validation still passes" -ForEach @(
         @{ Status = "NotSigned" }, @{ Status = "HashMismatch" }, @{ Status = "UnknownError" }
     ) {
+        # The real Test-OZOMicrosoftSignature (module-qualified, so this mock doesn't call itself) reads a mocked signature inside the OZO module
         $script:SignatureStatus = $Status
-        Mock -ModuleName $script:M -CommandName Get-AuthenticodeSignature -MockWith { [PSCustomObject]@{ Status = $script:SignatureStatus } }
+        Mock -ModuleName $script:M -CommandName Test-OZOMicrosoftSignature -MockWith { OZO\Test-OZOMicrosoftSignature @PesterBoundParameters }
+        Mock -ModuleName OZO -CommandName Get-AuthenticodeSignature -MockWith { [PSCustomObject]@{ Status = $script:SignatureStatus } }
         $Configuration = New-OWICValidConfiguration
         $Main = New-OWICMain -ModuleName $script:M -Configuration (New-OWICConfigurationFile -Configuration $Configuration)
-        @(Get-OWICWarning $Main) | Should -Contain ("The Authenticode signature of oscdimg.exe at " + $Configuration.Paths.OscdimgPath + " is not valid (" + $Status + "). Use the copy installed by the Windows ADK Deployment Tools.")
-        Should -Invoke -ModuleName $script:M -CommandName Get-AuthenticodeSignature -Times 1 -Exactly -ParameterFilter { [String]$LiteralPath -eq $Configuration.Paths.OscdimgPath }
+        @(Get-OWICWarning $Main) | Should -Contain ("The oscdimg.exe " + $Configuration.Paths.OscdimgPath + " is not trusted, because its Authenticode signature is " + $Status + ". Use the copy installed by the Windows ADK Deployment Tools.")
+        Should -Invoke -ModuleName OZO -CommandName Get-AuthenticodeSignature -Times 1 -Exactly -ParameterFilter { [String]$LiteralPath -eq $Configuration.Paths.OscdimgPath }
         $Main.Validates | Should -BeTrue
     }
     It "A9: a signature check that throws logs a warning, not a failure" {
-        Mock -ModuleName $script:M -CommandName Get-AuthenticodeSignature -MockWith { throw "cannot read" }
-        $Main = New-OWICMain -ModuleName $script:M -Configuration (New-OWICConfigurationFile -Configuration (New-OWICValidConfiguration))
-        (@(Get-OWICWarning $Main) -join "`n") | Should -Match "Unable to check the Authenticode signature of oscdimg\.exe"
+        Mock -ModuleName $script:M -CommandName Test-OZOMicrosoftSignature -MockWith { throw "cannot check" }
+        $Configuration = New-OWICValidConfiguration
+        $Main = New-OWICMain -ModuleName $script:M -Configuration (New-OWICConfigurationFile -Configuration $Configuration)
+        @(Get-OWICWarning $Main) | Should -Contain ("Unable to check the Authenticode signature of oscdimg.exe at " + $Configuration.Paths.OscdimgPath + ".")
         $Main.Validates | Should -BeTrue
+    }
+    It "A9b: a signature that can't be read logs a warning with the reason, not a failure" {
+        Mock -ModuleName $script:M -CommandName Test-OZOMicrosoftSignature -MockWith { OZO\Test-OZOMicrosoftSignature @PesterBoundParameters }
+        Mock -ModuleName OZO -CommandName Get-AuthenticodeSignature -MockWith { throw "cannot read" }
+        $Configuration = New-OWICValidConfiguration
+        $Main = New-OWICMain -ModuleName $script:M -Configuration (New-OWICConfigurationFile -Configuration $Configuration)
+        @(Get-OWICWarning $Main) | Should -Contain ("The oscdimg.exe " + $Configuration.Paths.OscdimgPath + " is not trusted, because its Authenticode signature can't be read (cannot read). Use the copy installed by the Windows ADK Deployment Tools.")
+        $Main.Validates | Should -BeTrue
+    }
+    It "A10 (consolidation): a valid signature from a signer other than Microsoft logs a warning naming the signer, and validation still passes (0.2.0 before the switch accepted any Valid signature)" {
+        Mock -ModuleName $script:M -CommandName Test-OZOMicrosoftSignature -MockWith { OZO\Test-OZOMicrosoftSignature @PesterBoundParameters }
+        Mock -ModuleName OZO -CommandName Get-AuthenticodeSignature -MockWith { [PSCustomObject]@{ Status = "Valid"; SignerCertificate = $script:ContosoCertificate } }
+        $Configuration = New-OWICValidConfiguration
+        $Main = New-OWICMain -ModuleName $script:M -Configuration (New-OWICConfigurationFile -Configuration $Configuration)
+        $Warnings = @(Get-OWICWarning $Main | Where-Object { $_ -like "The oscdimg.exe * is not trusted*" })
+        $Warnings.Count | Should -Be 1
+        $Warnings[0] | Should -BeLike ("The oscdimg.exe " + $Configuration.Paths.OscdimgPath + " is not trusted, because it is signed by '*Contoso Tools*', issued by '*', not Microsoft Corporation. Use the copy installed by the Windows ADK Deployment Tools.")
+        $Main.Validates | Should -BeTrue
+        $Main.ExitCode() | Should -Be 0
+    }
+    It "A11 (consolidation): an inherit-only write entry (on a folder, the items inside it can be changed) now logs a warning" {
+        $Path = New-OWICConfigurationFile -Configuration (New-OWICValidConfiguration)
+        Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Writers @("S-1-5-11") -InheritOnly }
+        $Main = New-OWICMain -ModuleName $script:M -Configuration $Path
+        @(Get-OWICWarning $Main) | Should -Contain (Get-OWICWriterWarning -Description "configuration file" -Path $Path -Names (Get-OWICAccountName -Sid "S-1-5-11"))
+        $Main.Validates | Should -BeTrue
+    }
+    It "A12 (consolidation): an entry for Users that grants only <Rights> logs a warning" -ForEach @(
+        @{ Rights = "Delete" }, @{ Rights = "WriteAttributes" }, @{ Rights = "WriteExtendedAttributes" }, @{ Rights = "DeleteSubdirectoriesAndFiles" }
+    ) {
+        $script:WriterRights = $Rights
+        $Path = New-OWICConfigurationFile -Configuration (New-OWICValidConfiguration)
+        Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Writers @("S-1-5-32-545") -WriterRights $script:WriterRights }
+        $Main = New-OWICMain -ModuleName $script:M -Configuration $Path
+        @(Get-OWICWarning $Main) | Should -Contain (Get-OWICWriterWarning -Description "configuration file" -Path $Path -Names (Get-OWICAccountName -Sid "S-1-5-32-545"))
+    }
+    It "A13 (consolidation): a specific account that can write, and an owner other than Administrators or SYSTEM, each log a warning naming them" {
+        $Path = New-OWICConfigurationFile -Configuration (New-OWICValidConfiguration)
+        Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Writers @($script:StrangerSid) }
+        $Main = New-OWICMain -ModuleName $script:M -Configuration $Path
+        @(Get-OWICWarning $Main) | Should -Contain (Get-OWICWriterWarning -Description "configuration file" -Path $Path -Names $script:StrangerSid)
+        Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { New-OWICFakeAcl -Owner $script:StrangerSid }
+        $Main = New-OWICMain -ModuleName $script:M -Configuration $Path
+        @(Get-OWICWarning $Main) | Should -Contain (Get-OWICWriterWarning -Description "configuration file" -Path $Path -Names $script:StrangerSid)
+        $Main.Validates | Should -BeTrue
+    }
+    It "A14: the account running the script, as owner or writer, and Administrators as owner, log no warning" {
+        $Path = New-OWICConfigurationFile -Configuration (New-OWICValidConfiguration)
+        ForEach ($Acl in @(@{ Owner = $script:CurrentSid }, @{ Writers = @($script:CurrentSid) }, @{ Owner = "S-1-5-32-544" })) {
+            $script:AclArguments = $Acl
+            Mock -ModuleName $script:M -CommandName Get-Acl -MockWith { $A = $script:AclArguments; New-OWICFakeAcl @A }
+            $Main = New-OWICMain -ModuleName $script:M -Configuration $Path
+            @(Get-OWICWarning $Main | Where-Object { $_ -like "*can be changed by*" }).Count | Should -Be 0 -Because ($Acl.Keys -join ",")
+        }
     }
 }

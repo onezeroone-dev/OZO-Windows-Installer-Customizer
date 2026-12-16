@@ -25,8 +25,8 @@ Describe "Script file" {
         $Row | Should -Not -BeNullOrEmpty
         ($Row -split '\|')[2] | Should -Be ([String]$Info.Version)
     }
-    It "P3: line 1 still requires Dism, OZOLogger, version 5.1 and Administrator" {
-        @(Get-Content -LiteralPath $script:Target -TotalCount 1)[0] | Should -BeExactly "#Requires -Modules Dism,OZOLogger -Version 5.1 -RunAsAdministrator"
+    It "P3: line 1 still requires Dism, OZOLogger, version 5.1 and Administrator, and now OZO 1.10.0 and OZOFiles 1.3.0 (OZO before OZOFiles, which requires it)" {
+        @(Get-Content -LiteralPath $script:Target -TotalCount 1)[0] | Should -BeExactly '#Requires -Modules Dism,@{ModuleName="OZO";ModuleVersion="1.10.0"},@{ModuleName="OZOFiles";ModuleVersion="1.3.0"},OZOLogger -Version 5.1 -RunAsAdministrator'
     }
     It "P4: the parameters callers use are unchanged: -Configuration with its default, and -NoCleanup" {
         $Parameters = @($script:Ast.ParamBlock.Parameters)
