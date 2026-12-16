@@ -2,6 +2,14 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-16 (Contesta: first official audit of the suite, 0.2.0 at 6e936d8; green and sound, with missing tests)
+
+- Agents: Contesta. Scope: the whole suite, with extra attention to the consolidation switch (de36547, e13d17f, 6e936d8). Code and tests not edited. Sibling dev modules: OZO 4a3d60d, OZOFiles 8ed31d2.
+- Official run, unelevated, documented commands from the repo root: **122/122 on 5.1.26100 and 7.6.11** (Pester 6.2.0), exit 0, none skipped, none inconclusive. PSScriptAnalyzer 1.25.0: 0 with the settings file, 0 at Information.
+- Mutants (copies outside the repo run through the runner's `-ScriptPath`, on 7; the RQ children ran 5.1 and 7; an unmutated control copy passed 122/122). **Consolidation: 7 of 7 killed:** M1 operator not excluded (A14), M2 no TempDir warning (A15), M3 signature never warns (A8 x3, A9b, A10), M13b no `Set-Acl` (S16, S17), M18 silent signature catch (A9), M19 `#Requires` OZO 1.9.0 (RQ3 on 5.1 and 7, P3), M20 no answer-file warning (A6). **Older code: 3 killed** (M9 `-Save` to `-Discard`: S1; M15 `Enabled` filter dropped: C10; M17 failed jobs' messages not logged: E6), **10 survived**, all build-step failure or argument paths: M4 ExportIndex failure swallowed, M5 CopyISO failure swallowed, M6 MoveWIM moves `boot.wim`, M7 `Mount-WindowsImage -Index 2`, M8 CopyAnswerFile failure swallowed, M10 success list not logged, M11 logo named in the answer file but not configured doesn't fail, M12 `WarnIfWritable` without its `Test-Path` guard, M14 CopyISO source `Q:\` not `Q:\*`, M16 OEM-folder failure swallowed. (M13 was an invalid mutant, a parse error; discarded and redone as M13b.)
+- Missing (Pshelly): per-step failure tests for CopyISO, MoveWIM, ExportIndex, MountWIM, DismountWIM `-Save`, CopyAnswerFile and the OEM folder (`ozo-windows-installer-customizer.ps1`:662, 678, 696, 712, 874, 890, 795); argument checks for `Copy-Item -Path Q:\*`, `Move-Item`, `Mount-WindowsImage -Index 1`, `Mount-DiskImage`/`Dismount-DiskImage -ImagePath` (:637, 660, 676, 710, 970); a media file named in the answer file but not configured (:742, 764, 786); a successful job through OWICMain and its report (:302-311); cleanup's "Unable to unmount ISO." and "Unable to remove job temporary directory" (:973, 988); a missing input gets no permission warning (:280).
+- Hollow (minor, Pshelly): `Tests/Unit/Configuration.Tests.ps1:141` C12's title says the example "fails validation without errors", but it asserts only no "Invalid JSON" and two jobs. Notes: the old typo "does not exists" is asserted at `Configuration.Tests.ps1:67,73`, `ExitCode.Tests.ps1:29`, `Requires.Tests.ps1:114` (fixing it, STATUS step 2, must change those four); A8, A9b and A10 assert OZO's reason text exactly, so a wording change in the OZO dev branch turns this suite red.
+
 ## 2026-12-16 (after PaulBlart's review)
 
 - Agents: Pshelly (called by the consultant)
