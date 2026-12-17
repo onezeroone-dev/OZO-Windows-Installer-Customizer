@@ -39,7 +39,7 @@ icacls.exe "C:\Imaging" /inheritance:r /grant:r "*S-1-5-32-544:(OI)(CI)F" "*S-1-
 ForEach ($Item in @("Answer Files","Configuration","Drivers","ISO","Media","Mount","Temp","WIM")) { New-Item -Force -ItemType Directory -Path (Join-Path -Path "C:\Imaging" -ChildPath $Item) }
 ```
 
-This is a one-time step. If `C:\Imaging` already exists, run the `icacls.exe` command on it: Windows passes the new permissions down to the folders and files already inside. To check, run `icacls.exe "C:\Imaging\Configuration"`; it should list only `BUILTIN\Administrators` and `NT AUTHORITY\SYSTEM`. After this step, open the folders from an Administrator session (or approve the access prompt in File Explorer).
+This is a one-time step. If `C:\Imaging` already exists, run the `icacls.exe` command on it: Windows passes the new permissions down to the folders and files already inside. If another account created `C:\Imaging`, also make Administrators its owner: `icacls.exe "C:\Imaging" /setowner "*S-1-5-32-544" /T /C`. To check, run `icacls.exe "C:\Imaging\Configuration"`; it should list only `BUILTIN\Administrators` and `NT AUTHORITY\SYSTEM`. After this step, open the folders from an Administrator session (or approve the access prompt in File Explorer).
 
 ### Obtain the Microsoft ADK, Windows 11 ISO, and Driver Packs
 * Download and run the [Windows Assessment and Deployment Kit (ADK)](https://learn.microsoft.com/windows-hardware/get-started/adk-install) as _Administrator_. Select the _Deployment Tools_ feature during installation; it provides Windows System Image Manager (SIM), the DISM PowerShell module and `oscdimg.exe`.
