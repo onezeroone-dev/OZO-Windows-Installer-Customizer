@@ -2,6 +2,11 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-17 (Contesta: refusal run only, at `22805fb`; green)
+
+- Agents: Contesta. Run only to exercise the `#Requires` refusals on a machine with only the published OZO 1.9.1 and OZOFiles 1.2.0; no audit (the repo's own pause still holds its other gaps). Code and tests not edited.
+- Documented commands, unelevated, from the repo root: **122 passed on Windows PowerShell 5.1.26100.10248 and PowerShell 7.6.11** (Pester 6.2.0, Windows 11 10.0.26300), exit 0, none skipped; all 9 `Requires.Tests.ps1` tests ran (none skipped) and passed.
+
 ## 2026-12-16 (Contesta: first official audit of the suite, 0.2.0 at 6e936d8; green and sound, with missing tests)
 
 - Agents: Contesta. Scope: the whole suite, with extra attention to the consolidation switch (de36547, e13d17f, 6e936d8). Code and tests not edited. Sibling dev modules: OZO 4a3d60d, OZOFiles 8ed31d2.
