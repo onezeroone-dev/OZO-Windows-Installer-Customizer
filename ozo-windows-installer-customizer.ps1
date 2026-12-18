@@ -10,7 +10,7 @@
     .LICENSEURI https://github.com/onezeroone-dev/OZO-Windows-Installer-Customizer/blob/main/LICENSE
     .PROJECTURI https://github.com/onezeroone-dev/OZO-Windows-Installer-Customizer
     .ICONURI
-    .EXTERNALMODULEDEPENDENCIES Dism,OZO,OZOFiles,OZOLogger
+    .EXTERNALMODULEDEPENDENCIES Dism
     .REQUIREDSCRIPTS
     .EXTERNALSCRIPTDEPENDENCIES
     .RELEASENOTES https://github.com/onezeroone-dev/OZO-Windows-Installer-Customizer/blob/main/CHANGELOG.md

@@ -68,4 +68,17 @@ Describe "Script file" {
         @($Exits).Count | Should -BeGreaterThan 0
         $script:Text | Should -Match 'exit \$OWICMain\.ExitCode\(\)'
     }
+    It "P10: lists as external only the modules that aren't on the PowerShell Gallery, so installing the script installs OZO, OZOFiles and OZOLogger (0.1.0 listed OZOLogger)" {
+        # PowerShellGet leaves every module named in .EXTERNALMODULEDEPENDENCIES out of the package's dependencies, so Install-Script never installs it
+        $NotOnGallery = @("ActiveDirectory", "DFSN", "DFSR", "Dism", "GroupPolicy")
+        $Line = [Regex]::Match($script:Text, '(?m)^[ \t]*\.EXTERNALMODULEDEPENDENCIES[ \t]*(.*?)[ \t]*\r?$')
+        $Line.Success | Should -BeTrue
+        $External = @($Line.Groups[1].Value -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
+        $Required = @($script:Ast.ScriptRequirements.RequiredModules | ForEach-Object { $_.Name })
+        # Every external module is a required module that isn't on the PowerShell Gallery, and every required module that isn't on the Gallery is external
+        @($External | Where-Object { $NotOnGallery -notcontains $_ -or $Required -notcontains $_ }) | Should -BeNullOrEmpty
+        @($Required | Where-Object { $NotOnGallery -contains $_ -and $External -notcontains $_ }) | Should -BeNullOrEmpty
+        # The required modules that aren't external become the package's dependencies
+        @($Required | Where-Object { $External -notcontains $_ }) | Should -Be @("OZO", "OZOFiles", "OZOLogger")
+    }
 }

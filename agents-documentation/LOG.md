@@ -2,6 +2,13 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-18 (Pshelly: Gallery dependencies fixed for 0.2.0)
+
+- Agents: Pshelly (the human approved the fix; only this change, the repo's pause still holds). The published 0.1.0 nupkg has **no** dependencies: its PSScriptInfo listed OZOLogger in `.EXTERNALMODULEDEPENDENCIES`, and PowerShellGet leaves external modules out of the package, so `Install-Script` never installed OZOLogger. 0.2.0 listed OZO, OZOFiles and OZOLogger there too.
+- Fixed: `.EXTERNALMODULEDEPENDENCIES Dism`; a "Fixed" clause in the CHANGELOG 0.2.0 row.
+- New test P10 in `Tests/Unit/Script.Tests.ps1`: failed on the old line ("Expected $null or empty, but got @('OZO', 'OZOFiles', 'OZOLogger')"), passes now.
+- Suite, unelevated, Pester 6.2.0: **121 passed, 2 skipped on 7.6.11 and on 5.1**. The 2 are RQ3 in the 5.1 child: OZO 1.10.0 and OZOFiles 1.3.0 are now installed in `C:\Program Files\WindowsPowerShell\Modules`. PSScriptAnalyzer with the settings file: 0 findings.
+
 ## 2026-12-17 (Contesta: refusal run only, at `22805fb`; green)
 
 - Agents: Contesta. Run only to exercise the `#Requires` refusals on a machine with only the published OZO 1.9.1 and OZOFiles 1.2.0; no audit (the repo's own pause still holds its other gaps). Code and tests not edited.
