@@ -2,6 +2,15 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-19 (README credit: Claude only)
+
+Agents: the consultant, Commela (README edit), Lawra (wording review).
+- Acknowledgements in the root README now credits Claude (Anthropic) and Claude Code only,
+  not individual agents (the human's decision; wording rules in Orchestrator
+  `claude/agents/commela.md`). Contributors below stays the internal record.
+- Documentation only; no tests run. Before a release, check the credit's versions
+  ("Version N was" versus "and later") still match.
+
 ## 2026-12-18 (Pshelly: Gallery dependencies fixed for 0.2.0)
 
 - Agents: Pshelly (the human approved the fix; only this change, the repo's pause still holds). The published 0.1.0 nupkg has **no** dependencies: its PSScriptInfo listed OZOLogger in `.EXTERNALMODULEDEPENDENCIES`, and PowerShellGet leaves external modules out of the package, so `Install-Script` never installed OZOLogger. 0.2.0 listed OZO, OZOFiles and OZOLogger there too.
