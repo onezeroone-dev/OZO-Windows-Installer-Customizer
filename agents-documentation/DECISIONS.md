@@ -121,3 +121,11 @@ supersedes the old one, and note that in the old entry.
 - **Alternatives:** create the folder with `New-OZODirectoryWithSecurity` and drop `-Force` (PaulBlart's fix direction); that refuses a `TempDir` on or under a junction, symbolic link or mounted-volume folder, a new failure for working setups.
 - **Why:** the human balanced the real risk (needs a writable `TempDir` and a local user prepared to race), its likelihood with the documented setup (the GUIDE's `icacls` step closes it) and the friction of the fix for operators.
 - **Revisit if:** operators ignore the `TempDir` warning in practice, a race is demonstrated, or a way to close the window that doesn't refuse junctions or mounted volumes appears.
+
+## D17: Replaced by OZO-Customize-Windows-ISOs; docs-only deprecation (2026-12-22, the human)
+
+- **Decision:** as above (plan P1, H8, H9). Converted jobs report an existing target as `Exists`, exit 0 (OWIC exits 1); stated in the new tool's CHANGELOG.
+- **Alternatives:** release 0.2.0 with a deprecation notice (Pshelly's preference); keep OWIC alongside the new tool.
+- **Why:** one Windows tool; no new release of code that will be merged elsewhere.
+- **Revisit if:** the new tool slips so long that 0.1.0 users need 0.2.0's fixes.
+- **Source:** `~/Git/Orchestrator/claude/plans/ozo-systems-automation-iso-customizers-plan-1.md`.

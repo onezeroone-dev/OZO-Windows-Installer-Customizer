@@ -1,5 +1,7 @@
 # Status: resume here
 
+**ISO customizers plan approved (the human, 2026-12-22):** This repo is replaced by a new public OZO-Customize-Windows-ISOs (step 4a), which takes in 0.2.0's code and the lab's Windows code behind `build.json`, with a converter for OWIC configurations. OWIC's last release is docs-only (a deprecation notice naming the successor and the `icacls` step for 0.1.0 users; 0.2.0 is never released), then the repo is archived. H1 (HIGH) moves into the new tool and stays open until the human closes it. Plan: `~/Git/Orchestrator/claude/plans/ozo-systems-automation-iso-customizers-plan-1.md` ("The human's answers" and "Revised order of work"); progress in `claude/global-projects/ozo-systems-automation/STATUS.md`, step 5. This repo's own next steps below wait on that plan.
+
 **Paused on 2026-12-13 by the human:** this repo, OZO-Lab-Customize-ISOs and OZO-Customize-Linux-ISOs share a purpose, and the human wants to discuss consolidating them in a future session. Don't start the next steps below until that's decided. (Pshelly's small fixes in step 2 were started and discarded, not committed.)
 
 Last handoff: 2026-12-13 (consultant, with Pshelly, PaulBlart, Lawra and Commela)
