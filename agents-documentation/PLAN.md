@@ -37,4 +37,4 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 
 | Plan file | Status | Notes |
 |---|---|---|
-| `plans/ozo-windows-installer-customizer-onboarding-plan-1.md` | Approved 2026-12-13 | Written by Pshelly 2026-12-04; approved by the human 2026-12-13 (DECISIONS D14); M2-M4 carried out 2026-12-13 |
+| `plans/ozo-windows-installer-customizer-onboarding-plan-1.md` | In progress 2026-12-21 | Written by Pshelly 2026-12-04; approved by the human 2026-12-13 (DECISIONS D14); M2-M4 carried out 2026-12-13; M5 paused until the ISO-repo consolidation talk |

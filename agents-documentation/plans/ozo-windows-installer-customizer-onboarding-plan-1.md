@@ -1,6 +1,8 @@
 # OZO Windows Installer Customizer: onboarding plan (variant 1)
 
-Status: Draft, written by Pshelly on 2026-12-04, awaiting the human's approval.
+Status: **In progress** 2026-12-21. Approved by the human 2026-12-13 (DECISIONS.md D14); sections (a) to (d) done. M5 (the real driver build) and the 0.2.0 release are paused until the ISO-repo consolidation talk (STATUS.md).
+
+Written by Pshelly on 2026-12-04.
 
 ## Scope
 
