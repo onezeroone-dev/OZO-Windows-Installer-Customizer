@@ -11,6 +11,11 @@ BeforeAll {
     If ([String]::IsNullOrEmpty($ScriptPath) -eq $false) { $script:Target = $ScriptPath }
     $script:DevOZOBase = Split-Path -Path $script:OWICDevModule["OZO"].Manifest -Parent
     $script:DevOZOFilesBase = Split-Path -Path $script:OWICDevModule["OZOFiles"].Manifest -Parent
+    # Read each development module's version from its manifest, so the tests follow its releases, and the minimum the script's #Requires asks for, which that version must meet
+    $script:DevModuleVersion = @{}
+    $script:RequiredModuleMinimum = @{}
+    ForEach ($ModuleName in @("OZO", "OZOFiles")) { $script:DevModuleVersion[$ModuleName] = [Version](Import-PowerShellDataFile -LiteralPath $script:OWICDevModule[$ModuleName].Manifest).ModuleVersion }
+    ForEach ($Module in (Get-OWICScriptAst -Path $script:Target).ScriptRequirements.RequiredModules) { $script:RequiredModuleMinimum[$Module.Name] = $Module.Version }
     # Fakes just below the minimums, so a test that would pass on an older minimum can't pass by accident; nothing runs while they load
     $script:OldOZOFolder = New-OWICModuleFolder -Folder "OldOZO" -Name "OZO" -Version "1.9.1" -Guid "c3ef00b7-bd75-482f-bbe1-9291799943b9" -Body 'Function Get-OZOFakeOld { "old" }'
     $script:OldOZOFilesFolder = New-OWICModuleFolder -Folder "OldOZOFiles" -Name "OZOFiles" -Version "1.2.0" -Guid "00000000-0000-0000-0000-0000000000f1" -Body 'Function Get-OZOFilesFakeOld { "old" }'
@@ -37,17 +42,22 @@ Describe "Module prerequisites under #Requires, in a -File child (consolidation)
     BeforeEach {
         If ([String]::IsNullOrEmpty($script:Exe) -eq $true) { Set-ItResult -Skipped -Because "PowerShell 7 isn't installed" }
     }
-    It "RQ1 <HostName>: #Requires loads the development OZO 1.10.0 and OZOFiles 1.3.0, never another copy, and a valid configuration exits 0" {
+    It "RQ1 <HostName>: #Requires loads the development OZO and OZOFiles, never another copy, and a valid configuration exits 0" {
+        # The development copies meet the minimums the script's #Requires asks for
+        ForEach ($ModuleName in @("OZO", "OZOFiles")) {
+            $script:RequiredModuleMinimum[$ModuleName] | Should -Not -BeNullOrEmpty -Because ("the script's #Requires names " + $ModuleName + " with a minimum version")
+            $script:DevModuleVersion[$ModuleName] | Should -BeGreaterOrEqual $script:RequiredModuleMinimum[$ModuleName]
+        }
         $Run = Invoke-OWICSandbox -Exe $script:Exe -Path $script:Copy -Arguments @("-Configuration", $script:Configuration)
-        $Run.Output | Should -Match ("(?m)^STUB MODULE OZO 1\.10\.0 " + [Regex]::Escape($script:DevOZOBase) + "\s*$")
-        $Run.Output | Should -Match ("(?m)^STUB MODULE OZOFiles 1\.3\.0 " + [Regex]::Escape($script:DevOZOFilesBase) + "\s*$")
+        $Run.Output | Should -Match ("(?m)^STUB MODULE OZO " + [Regex]::Escape([String]$script:DevModuleVersion["OZO"]) + " " + [Regex]::Escape($script:DevOZOBase) + "\s*$")
+        $Run.Output | Should -Match ("(?m)^STUB MODULE OZOFiles " + [Regex]::Escape([String]$script:DevModuleVersion["OZOFiles"]) + " " + [Regex]::Escape($script:DevOZOFilesBase) + "\s*$")
         $Run.Output | Should -Match "Processed zero jobs"
         $Run.Output | Should -Not -Match "CANARY"
         $Run.ExitCode | Should -Be 0
     }
     It "RQ2 <HostName>: still exits 1 when validation fails, with OZO and OZOFiles loaded by #Requires" {
         $Run = Invoke-OWICSandbox -Exe $script:Exe -Path $script:Copy -Arguments @("-Configuration", (Join-Path -Path (Get-OWICTestDriveRoot) -ChildPath "missing.json"))
-        $Run.Output | Should -Match "(?m)^STUB MODULE OZOFiles 1\.3\.0 "
+        $Run.Output | Should -Match ("(?m)^STUB MODULE OZOFiles " + [Regex]::Escape([String]$script:DevModuleVersion["OZOFiles"]) + " ")
         $Run.Output | Should -Match "Configuration file does not exists"
         $Run.ExitCode | Should -Be 1
     }

@@ -66,6 +66,12 @@ only what's specific to this project.
   runs the suite. **Verified** 2026-12-16: with Dism, OZO 1.10.0, OZOFiles
   1.3.0 and a fake OZOLogger loaded by `#Requires`, `exit 1` stays 1 under
   `-File` on 5.1 and 7.
+  RQ1 reads the expected OZO and OZOFiles versions from the development
+  manifests and the minimums from the script's own `#Requires`, so it needs
+  no edit when either module is released; only a change to the script's
+  `#Requires` changes what the RQ3 refusal tests expect (Pshelly, 2026-12-22;
+  the exact pins `OZO 1\.10\.0` and `OZOFiles 1\.3\.0` broke when OZO 1.11.0
+  and OZOFiles 1.4.0 were released).
 - `Set-Acl` is fail-closed and recorded; `Get-Acl` is mocked by default to
   an admin-only ACL (`New-OWICFakeAcl`, which can also set `-Owner` and
   `-WriterRights`) and `Get-OZOAclWriter` runs for real on it;
